@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,9 +8,10 @@ import {
   StatusBar,
   Alert,
   Linking,
+  Animated,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { pick, types, isCancel } from '@react-native-documents/picker'; // Updated import
+import { pick, types, isCancel } from '@react-native-documents/picker';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import { COLORS } from '../../styles/colors';
 import { TYPOGRAPHY } from '../../styles/typography';
@@ -19,6 +20,109 @@ import UploadOptions from '../../components/common/UploadOptions';
 import Button from '../../components/common/Button';
 import FadeInAnimation from '../../components/animations/FadeInAnimation';
 import { uploadFile } from '../../services/storage';
+
+// Bouncy Icon Component
+const BouncyIcon = ({ name, color, size = 24, style }) => {
+  const bounceAnim = useState(new Animated.Value(0))[0];
+
+  useEffect(() => {
+    const animation = Animated.loop(
+      Animated.sequence([
+        Animated.spring(bounceAnim, {
+          toValue: 1,
+          friction: 3,
+          tension: 40,
+          useNativeDriver: true,
+        }),
+        Animated.spring(bounceAnim, {
+          toValue: 0,
+          friction: 3,
+          tension: 40,
+          useNativeDriver: true,
+        }),
+      ])
+    );
+    animation.start();
+    
+    return () => animation.stop();
+  }, [bounceAnim]);
+
+  return (
+    <Animated.View
+      style={[
+        {
+          transform: [
+            {
+              translateY: bounceAnim.interpolate({
+                inputRange: [0, 1],
+                outputRange: [0, -8],
+              }),
+            },
+          ],
+        },
+        style,
+      ]}
+    >
+      <Icon name={name} size={size} color={color} />
+    </Animated.View>
+  );
+};
+
+// Updated UploadOptions Component with Bouncy Icons
+const UploadOptionsWithBounce = ({ onUploadLink, onUploadFile }) => {
+  return (
+    <View style={uploadOptionsStyles.container}>
+      <TouchableOpacity
+        style={uploadOptionsStyles.option}
+        onPress={onUploadLink}
+        activeOpacity={0.7}
+      >
+        <View style={uploadOptionsStyles.iconContainer}>
+          <BouncyIcon name="link" color={COLORS.primary} size={24} />
+        </View>
+        <Text style={uploadOptionsStyles.optionText}>Upload Link</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={uploadOptionsStyles.option}
+        onPress={onUploadFile}
+        activeOpacity={0.7}
+      >
+        <View style={uploadOptionsStyles.iconContainer}>
+          <BouncyIcon name="upload-file" color={COLORS.primary} size={24} />
+        </View>
+        <Text style={uploadOptionsStyles.optionText}>Upload File</Text>
+      </TouchableOpacity>
+    </View>
+  );
+};
+
+const uploadOptionsStyles = StyleSheet.create({
+  container: {
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    marginVertical: 20,
+  },
+  option: {
+    alignItems: 'center',
+    padding: 20,
+    backgroundColor: COLORS.surface,
+    borderRadius: 12,
+    minWidth: 120,
+    elevation: 2,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+  },
+  iconContainer: {
+    marginBottom: 8,
+  },
+  optionText: {
+    ...TYPOGRAPHY.body2,
+    color: COLORS.text,
+    fontWeight: '500',
+  },
+});
 
 const NearbyPharmacyScreen = ({ navigation }) => {
   const [uploading, setUploading] = useState(false);
@@ -31,7 +135,7 @@ const NearbyPharmacyScreen = ({ navigation }) => {
       distance: '5km Away',
       rating: '4.5',
       reviewCount: '120',
-      // image: require('../../assets/images/pharmacy1.jpg'), // You'll need to add these images
+      image: require('../../assets/images/Rectangle36.png'),
     },
     {
       id: 2,
@@ -39,7 +143,7 @@ const NearbyPharmacyScreen = ({ navigation }) => {
       distance: '5km Away',
       rating: '4.5',
       reviewCount: '120',
-      // image: require('../../assets/images/pharmacy2.jpg'), // You'll need to add these images
+      image: require('../../assets/images/Rectangle37.png'),
     },
   ];
 
@@ -56,7 +160,6 @@ const NearbyPharmacyScreen = ({ navigation }) => {
           text: 'Upload',
           onPress: (link) => {
             if (link && link.trim()) {
-              // Handle link upload logic here
               Alert.alert('Success', 'Link uploaded successfully!');
             }
           },
@@ -70,9 +173,8 @@ const NearbyPharmacyScreen = ({ navigation }) => {
 
   const handleUploadFile = async () => {
     try {
-      // Updated API usage with new package
       const result = await pick({
-        type: [types.images, types.pdf], // Updated types usage
+        type: [types.images, types.pdf],
         allowMultiSelection: false,
         copyTo: 'cachesDirectory',
       });
@@ -85,7 +187,7 @@ const NearbyPharmacyScreen = ({ navigation }) => {
         return;
       }
 
-      if (file.size > 10 * 1024 * 1024) { // 10MB limit
+      if (file.size > 10 * 1024 * 1024) {
         Alert.alert('File Too Large', 'Please select files smaller than 10MB.');
         return;
       }
@@ -99,7 +201,7 @@ const NearbyPharmacyScreen = ({ navigation }) => {
 
       Alert.alert('Success', 'File uploaded successfully!');
     } catch (error) {
-      if (isCancel(error)) { // Updated cancellation check
+      if (isCancel(error)) {
         console.log('User cancelled document picker');
       } else {
         Alert.alert('Upload Failed', error.message || 'An error occurred while uploading the file');
@@ -128,10 +230,12 @@ const NearbyPharmacyScreen = ({ navigation }) => {
       `Distance: ${pharmacy.distance}\nRating: ${pharmacy.rating} stars`,
       [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Get Directions', onPress: () => {
-          // Open maps or navigation app
-          Linking.openURL('https://maps.google.com/');
-        }},
+        {
+          text: 'Get Directions',
+          onPress: () => {
+            Linking.openURL('https://maps.google.com/');
+          },
+        },
       ]
     );
   };
@@ -148,7 +252,7 @@ const NearbyPharmacyScreen = ({ navigation }) => {
           </TouchableOpacity>
           
           <View style={styles.locationContainer}>
-            <Icon name="location-on" size={20} color={COLORS.textSecondary} />
+            <BouncyIcon name="location-on" color={COLORS.textSecondary} size={20} />
             <Text style={styles.locationText}>Mohali</Text>
           </View>
           
@@ -158,8 +262,8 @@ const NearbyPharmacyScreen = ({ navigation }) => {
 
       <ScrollView
         contentContainerStyle={styles.scrollContainer}
-        showsVerticalScrollIndicator={false}>
-        
+        showsVerticalScrollIndicator={false}
+      >
         {/* Title */}
         <FadeInAnimation delay={200}>
           <Text style={styles.title}>Pharmacy Nearby</Text>
@@ -186,7 +290,7 @@ const NearbyPharmacyScreen = ({ navigation }) => {
               We will show the pharmacy that fits as per your prescription.
             </Text>
             
-            <UploadOptions
+            <UploadOptionsWithBounce
               onUploadLink={handleUploadLink}
               onUploadFile={handleUploadFile}
             />
@@ -234,7 +338,7 @@ const styles = StyleSheet.create({
   },
   scrollContainer: {
     paddingHorizontal: 20,
-    paddingBottom: 100, // Account for bottom tab bar
+    paddingBottom: 100,
   },
   title: {
     ...TYPOGRAPHY.h2,

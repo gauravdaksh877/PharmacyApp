@@ -85,7 +85,7 @@ const styles = StyleSheet.create({
   logoText: {
     ...TYPOGRAPHY.h2,
     color: COLORS.surface,
-    fontWeight: 'bold',
+    fontSize: 32,
   },
 });
 

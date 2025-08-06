@@ -51,10 +51,10 @@ const MainNavigator = () => {
 
           return <Icon name={iconName} size={size} color={color} />;
         },
-        tabBarActiveTintColor: COLORS.primary,
-        tabBarInactiveTintColor: COLORS.tabBarInactive,
+        tabBarActiveTintColor: "#47C2C4",
+        tabBarInactiveTintColor: "#3C3B3B",
         tabBarStyle: {
-          backgroundColor: COLORS.surface,
+          backgroundColor: "#D9D9D9",
           elevation: 8,
           shadowOffset: { width: 0, height: -2 },
           shadowOpacity: 0.1,
@@ -63,6 +63,7 @@ const MainNavigator = () => {
           height: 70,
           paddingBottom: 12,
           paddingTop: 8,
+          borderRadius: 20,
         },
         tabBarLabelStyle: {
           fontSize: 12,
@@ -73,7 +74,7 @@ const MainNavigator = () => {
       <Tab.Screen name="Home" component={HomeStack} />
       <Tab.Screen name="Calendar" component={CalendarScreen} />
       <Tab.Screen name="Files" component={RemindersScreen} />
-      <Tab.Screen name="Chat" component={MessagesScreen} />
+      <Tab.Screen name="Chat" component={NearbyPharmacyScreen} />
     </Tab.Navigator>
   );
 };
