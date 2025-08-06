@@ -256,7 +256,7 @@ const styles = StyleSheet.create({
   },
   signupLink: {
     color: '#007AFF',
-    ...TYPOGRAPHY.h1,
+    ...TYPOGRAPHY.body1,
     textDecorationLine: 'none',
     top: 5
   },

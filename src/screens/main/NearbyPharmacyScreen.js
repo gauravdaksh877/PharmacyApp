@@ -9,6 +9,9 @@ import {
   Alert,
   Linking,
   Animated,
+  Image,
+  ToastAndroid,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { pick, types, isCancel } from '@react-native-documents/picker';
@@ -20,6 +23,15 @@ import UploadOptions from '../../components/common/UploadOptions';
 import Button from '../../components/common/Button';
 import FadeInAnimation from '../../components/animations/FadeInAnimation';
 import { uploadFile } from '../../services/storage';
+
+// Toast function for cross-platform
+const showToast = (message) => {
+  if (Platform.OS === 'android') {
+    ToastAndroid.show(message, ToastAndroid.SHORT);
+  } else {
+    Alert.alert('Success', message);
+  }
+};
 
 // Bouncy Icon Component
 const BouncyIcon = ({ name, color, size = 24, style }) => {
@@ -97,6 +109,93 @@ const UploadOptionsWithBounce = ({ onUploadLink, onUploadFile }) => {
   );
 };
 
+// Uploaded File Display Component
+const UploadedFileDisplay = ({ file, onRemove }) => {
+  const isPDF = file.type === 'application/pdf';
+  
+  return (
+    <FadeInAnimation delay={100}>
+      <View style={uploadedFileStyles.container}>
+        <View style={uploadedFileStyles.fileInfo}>
+          {isPDF ? (
+            <View style={uploadedFileStyles.pdfIconContainer}>
+              <Icon name="picture-as-pdf" size={40} color={COLORS.error} />
+            </View>
+          ) : (
+            <Image 
+              source={{ uri: file.uri }} 
+              style={uploadedFileStyles.thumbnail}
+              resizeMode="cover"
+            />
+          )}
+          <View style={uploadedFileStyles.fileDetails}>
+            <Text style={uploadedFileStyles.fileName} numberOfLines={1}>
+              {file.name}
+            </Text>
+            <Text style={uploadedFileStyles.fileSize}>
+              {(file.size / (1024 * 1024)).toFixed(2)} MB
+            </Text>
+          </View>
+        </View>
+        <TouchableOpacity onPress={onRemove} style={uploadedFileStyles.removeButton}>
+          <Icon name="close" size={20} color={COLORS.error} />
+        </TouchableOpacity>
+      </View>
+    </FadeInAnimation>
+  );
+};
+
+const uploadedFileStyles = StyleSheet.create({
+  container: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.surface,
+    padding: 12,
+    borderRadius: 8,
+    marginVertical: 10,
+    elevation: 2,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+  },
+  fileInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  thumbnail: {
+    width: 50,
+    height: 50,
+    borderRadius: 8,
+    backgroundColor: COLORS.background,
+  },
+  pdfIconContainer: {
+    width: 50,
+    height: 50,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: COLORS.background,
+    borderRadius: 8,
+  },
+  fileDetails: {
+    marginLeft: 12,
+    flex: 1,
+  },
+  fileName: {
+    ...TYPOGRAPHY.body2,
+    color: COLORS.text,
+    fontWeight: '500',
+  },
+  fileSize: {
+    ...TYPOGRAPHY.caption,
+    color: COLORS.textSecondary,
+    marginTop: 2,
+  },
+  removeButton: {
+    padding: 8,
+  },
+});
+
 const uploadOptionsStyles = StyleSheet.create({
   container: {
     flexDirection: 'row',
@@ -125,7 +224,10 @@ const uploadOptionsStyles = StyleSheet.create({
 });
 
 const NearbyPharmacyScreen = ({ navigation }) => {
-  const [uploading, setUploading] = useState(false);
+  const [uploading, setUploading] = useState(false); // For file upload process
+  const [continuing, setContinuing] = useState(false); // For continue button
+  const [uploadedFile, setUploadedFile] = useState(null);
+  const [uploadedLink, setUploadedLink] = useState(null);
 
   // Mock pharmacy data
   const pharmacies = [
@@ -160,6 +262,8 @@ const NearbyPharmacyScreen = ({ navigation }) => {
           text: 'Upload',
           onPress: (link) => {
             if (link && link.trim()) {
+              setUploadedLink(link);
+              setUploadedFile(null); // Clear file if link is uploaded
               Alert.alert('Success', 'Link uploaded successfully!');
             }
           },
@@ -193,13 +297,28 @@ const NearbyPharmacyScreen = ({ navigation }) => {
       }
 
       setUploading(true);
-      const uploadedFile = await uploadFile(
-        file.fileCopyUri || file.uri,
-        file.name,
-        file.type
-      );
+      
+      try {
+        const uploadedFileResult = await uploadFile(
+          file.fileCopyUri || file.uri,
+          file.name,
+          file.type
+        );
 
-      Alert.alert('Success', 'File uploaded successfully!');
+        // Set the uploaded file data for display
+        setUploadedFile({
+          name: file.name,
+          size: file.size,
+          type: file.type,
+          uri: file.fileCopyUri || file.uri,
+          uploadResult: uploadedFileResult
+        });
+        setUploadedLink(null); // Clear link if file is uploaded
+        
+        Alert.alert('Success', 'File uploaded successfully!');
+      } catch (uploadError) {
+        throw uploadError;
+      }
     } catch (error) {
       if (isCancel(error)) {
         console.log('User cancelled document picker');
@@ -211,17 +330,36 @@ const NearbyPharmacyScreen = ({ navigation }) => {
     }
   };
 
+  const handleRemoveFile = () => {
+    setUploadedFile(null);
+  };
+
+  const handleRemoveLink = () => {
+    setUploadedLink(null);
+  };
+
   const handleContinue = () => {
-    Alert.alert(
-      'Continue',
-      'Prescription uploaded! We will find the best pharmacy for you.',
-      [
-        {
-          text: 'OK',
-          onPress: () => navigation.goBack(),
-        },
-      ]
-    );
+    if (uploadedFile || uploadedLink) {
+      setContinuing(true);
+      
+      // Simulate a brief delay for better UX
+      setTimeout(() => {
+        // Clear the uploaded content
+        setUploadedFile(null);
+        setUploadedLink(null);
+        
+        // Show toast message
+        showToast('Prescription uploaded successfully!');
+        
+        setContinuing(false);
+        
+        // Navigate back or to next screen
+        // navigation.navigate('NextScreen'); // Uncomment if you want to navigate
+      }, 500);
+      
+    } else {
+      Alert.alert('No Upload', 'Please upload a file or link before continuing.');
+    }
   };
 
   const handlePharmacyPress = (pharmacy) => {
@@ -290,15 +428,40 @@ const NearbyPharmacyScreen = ({ navigation }) => {
               We will show the pharmacy that fits as per your prescription.
             </Text>
             
-            <UploadOptionsWithBounce
-              onUploadLink={handleUploadLink}
-              onUploadFile={handleUploadFile}
-            />
+            {/* Show uploaded content */}
+            {uploadedFile && (
+              <UploadedFileDisplay 
+                file={uploadedFile} 
+                onRemove={handleRemoveFile}
+              />
+            )}
+            
+            {uploadedLink && (
+              <FadeInAnimation delay={100}>
+                <View style={styles.uploadedLinkContainer}>
+                  <Icon name="link" size={20} color={COLORS.primary} />
+                  <Text style={styles.uploadedLinkText} numberOfLines={1}>
+                    {uploadedLink}
+                  </Text>
+                  <TouchableOpacity onPress={handleRemoveLink}>
+                    <Icon name="close" size={20} color={COLORS.error} />
+                  </TouchableOpacity>
+                </View>
+              </FadeInAnimation>
+            )}
+            
+            {/* Only show upload options if nothing is uploaded */}
+            {!uploadedFile && !uploadedLink && (
+              <UploadOptionsWithBounce
+                onUploadLink={handleUploadLink}
+                onUploadFile={handleUploadFile}
+              />
+            )}
             
             <Button
               title="Continue"
               onPress={handleContinue}
-              loading={uploading}
+              loading={continuing} // Use continuing state instead of uploading
               variant="success"
               style={styles.continueButton}
             />
@@ -367,8 +530,27 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     lineHeight: 20,
   },
+  uploadedLinkContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.surface,
+    padding: 12,
+    borderRadius: 8,
+    marginVertical: 10,
+    elevation: 2,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+  },
+  uploadedLinkText: {
+    ...TYPOGRAPHY.body2,
+    color: COLORS.text,
+    marginLeft: 8,
+    flex: 1,
+  },
   continueButton: {
     backgroundColor: COLORS.success,
+    marginTop: 20,
   },
 });
 
